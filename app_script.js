@@ -58,7 +58,7 @@ const KM = {
   "Các ô có * là bắt buộc. Nhóm máu và kỷ luật không bắt buộc.": "ប្រអប់ដែលមាន * ត្រូវតែបំពេញ។ ក្រុមឈាម និងវិន័យមិនចាំបាច់បំពេញទេ។",
   "Ví dụ: Phòng D2; Phần cây 19-KV1. Tuổi tự tính theo ngày sinh.": "ឧទាហរណ៍៖ បន្ទប់ D2; ផ្នែកឈើ 19-KV1។ អាយុគណនាស្វ័យប្រវត្តិតាមថ្ងៃកំណើត។",
   "Chỉ cần nhập một trong ba ô: Nơi sinh, Địa chỉ thường trú hoặc Chi tiết nơi ở, bằng chữ Latin.": "បំពេញតែមួយក្នុងចំណោមបីប្រអប់៖ កន្លែងកំណើត អាសយដ្ឋានអចិន្ត្រៃយ៍ ឬព័ត៌មានលម្អិតកន្លែងស្នាក់នៅ ដោយអក្សរឡាតាំង។",
-  "Tra cứu Công nhân – ĐSX 02": "ស្វែងរកកម្មករ – ĐSX 02",
+  "Tra cứu Công nhân – ĐSX 03": "ស្វែងរកកម្មករ – ĐSX 03",
   "☁️ Đồng bộ": "☁️ សមកាលកម្ម",
   "📲 Cài App": "📲 ដំឡើង App",
   "👥 Người": "👥 មនុស្ស",
@@ -5150,7 +5150,7 @@ function showMissingCmndManager(initFilter, initSearch, toFilter) {
       html += '<div style="text-align:center;padding:36px 16px;background:#f0fdf4;border:1.5px dashed #86efac;border-radius:12px;margin-top:8px;">';
       html += '  <div style="font-size:42px;margin-bottom:8px;">🎉</div>';
       html += '  <div style="font-size:16px;font-weight:800;color:#166534;margin-bottom:4px;">Tuyệt vời! 100% công nhân đã có đủ CMND/CCCD!</div>';
-      html += '  <div style="font-size:13px;color:#15803d;max-width:440px;margin:0 auto;">Tất cả hồ sơ công nhân và gia thuộc tại ĐSX 02 đã cập nhật đầy đủ số thẻ CMND/CCCD hợp lệ.</div>';
+      html += '  <div style="font-size:13px;color:#15803d;max-width:440px;margin:0 auto;">Tất cả hồ sơ công nhân và gia thuộc tại ĐSX 03 đã cập nhật đầy đủ số thẻ CMND/CCCD hợp lệ.</div>';
       html += '</div>';
     } else {
       html += '<div style="text-align:center;padding:28px 16px;background:#fff7ed;border:1px dashed #fed7aa;border-radius:10px;color:#9a3412;font-size:13px;">Không tìm thấy công nhân nào khớp với bộ lọc hoặc từ khóa tìm kiếm.</div>';
@@ -5377,7 +5377,7 @@ function printMissingCmndReport() {
   const d = new Date();
   const dateStr = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear();
 
-  let h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Danh Sách Đôn Đốc Bổ Sung CMND/CCCD - ĐSX 02</title>';
+  let h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Danh Sách Đôn Đốc Bổ Sung CMND/CCCD - ĐSX 03</title>';
   h += '<style>';
   h += 'body{font-family:Arial,sans-serif;font-size:12px;color:#111;margin:20px;}';
   h += 'h1{font-size:18px;text-align:center;margin-bottom:4px;color:#9a3412;text-transform:uppercase;}';
@@ -5834,7 +5834,7 @@ function showStats(initTab){
 
   const tabRoomHtml =
     '<div class="stat-hero-card" style="background:linear-gradient(135deg, #0369a1 0%, #0f766e 100%);">'+
-      '<div class="stat-hero-title"><span>🏠</span> HỆ THỐNG PHÒNG Ở VÀ CƯ TRÚ ĐSX 02</div>'+
+      '<div class="stat-hero-title"><span>🏠</span> HỆ THỐNG PHÒNG Ở VÀ CƯ TRÚ ĐSX 03</div>'+
       '<div class="stat-hero-val">'+
         '<span class="stat-num" data-val="'+allInUseRooms.length+'" data-type="int">0</span>'+
         '<span style="font-size:18px;font-weight:600;opacity:0.9;">phòng đang ở</span>'+
@@ -7862,7 +7862,7 @@ function openSettings(initTab){
     tabContent =
       '<div class="about-wrap">' +
         '<div class="about-hero">' +
-          '<div class="about-hero-tag">🌟 Chuyển Đổi Số Thực Địa – ĐSX 02</div>' +
+          '<div class="about-hero-tag">🌟 Chuyển Đổi Số Thực Địa – ĐSX 03</div>' +
           '<h3>ỨNG DỤNG QUẢN LÝ NHÂN SỰ & PHÒNG Ở CÔNG NHÂN</h3>' +
           '<p>Giải pháp tra cứu, quản lý nhân sự và nơi cư trú công nhân thế hệ mới — Hoạt động mượt mà Offline không cần Internet, đồng bộ Đám mây Google Drive & Sheets 2 chiều.</p>' +
         '</div>' +
@@ -7878,7 +7878,7 @@ function openSettings(initTab){
             '<li><b>Điều kiện thực địa vùng sâu:</b> Khi cán bộ quản lý đi kiểm tra ngoài lô cao su hoặc lúc đêm hôm thường <i>không có sóng Internet hoặc mạng 3G/4G chập chờn</i>.</li>' +
           '</ul>' +
           '<p style="margin:0;text-align:justify;">' +
-            '👉 Xuất phát từ trăn trở thực tiễn đó, <b>App Quản lý Công nhân ĐSX 02</b> đã được nghiên cứu và xây dựng với tiêu chí cốt lõi: <b>"Gọn nhẹ – Trực quan – Ai cũng dùng được ngay – Tra cứu siêu tốc mọi lúc mọi nơi kể cả khi mất mạng"</b>.' +
+            '👉 Xuất phát từ trăn trở thực tiễn đó, <b>App Quản lý Công nhân ĐSX 03</b> đã được nghiên cứu và xây dựng với tiêu chí cốt lõi: <b>"Gọn nhẹ – Trực quan – Ai cũng dùng được ngay – Tra cứu siêu tốc mọi lúc mọi nơi kể cả khi mất mạng"</b>.' +
           '</p>' +
         '</div>' +
 
@@ -8908,7 +8908,7 @@ function openMoreMenu(){
           '<div class="more-menu-icon" style="background:#f1f5f9;color:#334155;">📖</div>' +
           '<div class="more-menu-text">' +
             '<div class="more-menu-title">Giới thiệu & Tiêu chuẩn xưởng</div>' +
-            '<div class="more-menu-desc">Chuẩn 3★ mặc định quy định, tiêu chuẩn rèn luyện và sinh hoạt ĐSX 02</div>' +
+            '<div class="more-menu-desc">Chuẩn 3★ mặc định quy định, tiêu chuẩn rèn luyện và sinh hoạt ĐSX 03</div>' +
           '</div>' +
         '</div>' +
         '<div class="more-menu-card" onclick="document.getElementById(\'overlay\').classList.remove(\'show\'); openSettings(\'sync\');">' +
