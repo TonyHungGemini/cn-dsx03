@@ -2069,8 +2069,27 @@ async function ocrCMND(uri, progCb) {
       }
     }
   };
+  let aiDone = false;
   try {
-    if (API_OK !== false) {
+    if (CFG.url && CFG.key) {
+      if (progCb) progCb("Đang kết nối AI nhận diện & dịch địa chỉ sang tiếng Việt…");
+      const gasRes = await fetchWithTimeout((CFG.url || "").trim(), {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "ocrCmnd", key: (CFG.key || "").trim(), user: (CFG.user || "").trim(), image: uri })
+      }, 60000);
+      if (gasRes.ok) {
+        const gasJson = await gasRes.json();
+        if (gasJson && gasJson.ok && gasJson.data) {
+          mergeMissing(gasJson.data);
+          source = "ai";
+          aiDone = true;
+        }
+      }
+    }
+  } catch(e) {}
+  try {
+    if (!aiDone && API_OK !== false) {
       if (progCb) progCb("Đang kết nối AI nhận diện & dịch địa chỉ sang tiếng Việt…");
       const aiRes = await fetch("/api/ocr-cmnd", {
         method: "POST",
@@ -8807,7 +8826,7 @@ async function triggerPWAInstall(){
     '</div>' +
     '<div class="sheet-b" style="padding:16px;">' +
       '<div style="text-align:center;padding:10px 0 16px;">' +
-        '<img src="icon-192.png?v=6" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
+        '<img src="icon-192.png?v=7" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
         '<div style="font-weight:800;font-size:16px;color:#0f172a;">Tra cứu Công nhân ĐSX03</div>' +
         '<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Hoạt động 100% Ngoại tuyến · Đồng bộ 2 chiều Cloud</div>' +
       '</div>' +
