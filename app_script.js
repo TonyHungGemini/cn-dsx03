@@ -248,6 +248,14 @@ const KM = {
   "Bấm để xem ảnh gốc / phóng to": "ចុចដើម្បីមើលរូបភាពដើម / ពង្រីក",
   "🔍 Xem lớn": "🔍 មើលធំ",
   "⚡ Đọc CMND & Dịch": "⚡ អានអត្តសញ្ញាណប័ណ្ណ & បកប្រែ",
+  "Dùng làm ảnh chân dung / ảnh đại diện. Ảnh CMND hãy tải ở ô bên dưới.": "សម្រាប់រូបថតប្រវត្តិរូប / រូបភាពតំណាង។ រូបថតអត្តសញ្ញាណប័ណ្ណ សូមដំឡើងនៅប្រអប់ខាងក្រោម។",
+  "Chụp hoặc tải ảnh CMND vào ô này để hệ thống tự động đọc thông tin.": "ថត ឬដំឡើងរូបថតអត្តសញ្ញាណប័ណ្ណនៅទីនេះ ដើម្បីឲ្យប្រព័ន្ធអានព័ត៌មានដោយស្វ័យប្រវត្តិ។",
+  "⚡ Đọc & nhận diện CMND / Thẻ căn cước": "⚡ អាន & សម្គាល់អត្តសញ្ញាណប័ណ្ណ / កាតសម្គាល់ខ្លួន",
+  "Chụp hoặc tải ảnh mặt trước CMND vào ô này. Hệ thống sẽ tự động đọc họ tên, số thẻ, ngày sinh, giới tính, địa chỉ và dịch địa chỉ Khmer sang tiếng Việt để điền vào biểu mẫu.": "ថត ឬដំឡើងរូបថតផ្នែកខាងមុខអត្តសញ្ញាណប័ណ្ណនៅទីនេះ។ ប្រព័ន្ធនឹងអានឈ្មោះ លេខកាត ថ្ងៃកំណើត ភេទ អាសយដ្ឋាន និងបកប្រែអាសយដ្ឋានខ្មែរជាភាសាវៀតណាមដោយស្វ័យប្រវត្តិ ដើម្បីបំពេញក្នុងទម្រង់។",
+  "📷 Chụp ảnh CMND & Đọc": "📷 ថតរូបអត្តសញ្ញាណប័ណ្ណ & អាន",
+  "📷 Tải ảnh CMND & Đọc": "📷 ដំឡើងរូបថតអត្តសញ្ញាណប័ណ្ណ & អាន",
+  "Có ảnh thẻ vừa tải ở ô Ảnh chân dung? Bấm nút dưới để dùng ảnh đó làm ảnh CMND và đọc thông tin.": "មានរូបថតកាតដែលទើបដំឡើងនៅប្រអប់រូបថតមុខ? ចុចប៊ូតុងខាងក្រោមដើម្បីប្រើរូបនោះជារូបថតអត្តសញ្ញាណប័ណ្ណ និងអានព័ត៌មាន។",
+  "⚡ Dùng ảnh chân dung để đọc CMND": "⚡ ប្រើរូបថតមុខដើម្បីអានអត្តសញ្ញាណប័ណ្ណ",
   "⚙️ Công cụ ▾": "⚙️ ឧបករណ៍ ▾",
   "✂️ AI Cắt viền CMND": "✂️ AI កាត់ស៊ុមអត្តសញ្ញាណប័ណ្ណ",
   "📐 Cắt viền thủ công": "📐 កាត់ស៊ុមដោយដៃ",
@@ -3363,6 +3371,11 @@ function renderImgSlot(id, type, label) {
     h += renderDriveBadge(driveUrl);
   }
   h += '</div>';
+  h += '<div style="font-size:11.5px;color:#64748b;line-height:1.35;margin:-2px 0 6px;">' +
+    esc(t(type === "cmnd"
+      ? "Chụp hoặc tải ảnh CMND vào ô này để hệ thống tự động đọc thông tin."
+      : "Dùng làm ảnh chân dung / ảnh đại diện. Ảnh CMND hãy tải ở ô bên dưới.")) +
+    '</div>';
 
   if (uri) {
     h += '<div class="thumbwrap" style="position:relative;cursor:pointer;border-radius:10px;overflow:hidden;background:#f7f9f8;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;min-height:140px;" title="' + esc(t("Bấm để xem ảnh gốc / phóng to")) + '" data-img-act="preview" data-img-type="' + type + '">';
@@ -3409,14 +3422,21 @@ function renderImgSlot(id, type, label) {
     h += '</div>';
   } else {
     if (type === "cmnd") {
-      h += '<div class="noimg-cmnd-notice" style="border: 1px dashed #cbd5e1; background: #f8fafc; border-radius: 10px; padding: 16px 14px; text-align: center; margin-bottom: 8px;">';
-      h += '  <div style="font-size: 24px; line-height: 1; margin-bottom: 5px;">🪪</div>';
-      h += '  <div style="font-weight: 700; color: #334155; font-size: 13px; margin-bottom: 3px;">' + esc(t("Đang yêu cầu bổ sung ảnh CMND / Thẻ căn cước")) + '</div>';
-      h += '  <div style="font-size: 12px; color: #64748b; max-width: 340px; margin: 0 auto 12px; line-height: 1.4;">' + esc(t("Hồ sơ này chưa có ảnh chụp thẻ CMND. Bấm nút bên dưới để tải ảnh lên.")) + '</div>';
+      const hasPhoto = !!getImg(id, "photo");
+      h += '<div class="noimg-cmnd-notice" style="border: 1px dashed #99f6e4; background: #f0fdfa; border-radius: 10px; padding: 16px 14px; text-align: center; margin-bottom: 8px;">';
+      h += '  <div style="font-size: 24px; line-height: 1; margin-bottom: 5px;">🪪⚡</div>';
+      h += '  <div style="font-weight: 700; color: #0f766e; font-size: 13.5px; margin-bottom: 4px;">' + esc(t("⚡ Đọc & nhận diện CMND / Thẻ căn cước")) + '</div>';
+      h += '  <div style="font-size: 12px; color: #475569; max-width: 360px; margin: 0 auto 12px; line-height: 1.45;">' + esc(t("Chụp hoặc tải ảnh mặt trước CMND vào ô này. Hệ thống sẽ tự động đọc họ tên, số thẻ, ngày sinh, giới tính, địa chỉ và dịch địa chỉ Khmer sang tiếng Việt để điền vào biểu mẫu.")) + '</div>';
       h += '  <div class="ibtns" style="justify-content:center;margin-top:0;">';
-      h += cameraButton;
-      h += '    <button type="button" class="btn mini-b primary" data-img-act="upload" data-img-type="cmnd" style="font-weight:600;padding:7px 16px;">' + esc(t("📷 Tải ảnh CMND lên")) + '</button>';
+      h += '    <button type="button" class="btn mini-b primary" data-img-act="capture" data-img-type="cmnd" title="' + esc(t("Chụp ảnh bằng camera điện thoại")) + '" style="font-weight:600;padding:7px 14px;">' + esc(t("📷 Chụp ảnh CMND & Đọc")) + '</button>';
+      h += '    <button type="button" class="btn mini-b primary" data-img-act="upload" data-img-type="cmnd" style="font-weight:600;padding:7px 14px;">' + esc(t("📷 Tải ảnh CMND & Đọc")) + '</button>';
       h += '  </div>';
+      if (hasPhoto) {
+        h += '  <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #99f6e4;">';
+        h += '    <div style="font-size:11.5px;color:#0f766e;max-width:340px;margin:0 auto 7px;line-height:1.4;">' + esc(t("Có ảnh thẻ vừa tải ở ô Ảnh chân dung? Bấm nút dưới để dùng ảnh đó làm ảnh CMND và đọc thông tin.")) + '</div>';
+        h += '    <button type="button" class="btn mini-b btn-ocr" data-img-act="use-photo-cmnd" data-img-type="photo" style="font-weight:700;">' + esc(t("⚡ Dùng ảnh chân dung để đọc CMND")) + '</button>';
+        h += '  </div>';
+      }
       h += '</div>';
     } else {
       h += '<div class="noimg">' + esc(t("Chưa có ảnh")) + '</div>';
@@ -3564,6 +3584,17 @@ function wireImgEvents(id) {
           wireImgEvents(id);
           toast("Đã áp dụng cắt viền CMND ✓");
         });
+      } else if (act === "use-photo-cmnd") {
+        const photoUri = getImg(id, "photo");
+        if (!photoUri) {
+          toast("Chưa có ảnh chân dung để dùng");
+          return;
+        }
+        setImg(id, "cmnd", photoUri);
+        container.innerHTML = renderImgSection(id);
+        wireImgEvents(id);
+        toast("Đã dùng ảnh làm ảnh CMND — đang đọc thông tin…");
+        doOcrCMND(id, { auto: true });
       } else if (act === "del") {
         if (confirm(t("Xác nhận xóa ảnh này?"))) {
           delImg(id, type);
@@ -8826,7 +8857,7 @@ async function triggerPWAInstall(){
     '</div>' +
     '<div class="sheet-b" style="padding:16px;">' +
       '<div style="text-align:center;padding:10px 0 16px;">' +
-        '<img src="icon-192.png?v=7" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
+        '<img src="icon-192.png?v=8" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
         '<div style="font-weight:800;font-size:16px;color:#0f172a;">Tra cứu Công nhân ĐSX03</div>' +
         '<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Hoạt động 100% Ngoại tuyến · Đồng bộ 2 chiều Cloud</div>' +
       '</div>' +
