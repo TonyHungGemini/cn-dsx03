@@ -7956,7 +7956,7 @@ function openSettings(initTab){
             '<div class="about-author-avatar">VH</div>' +
             '<div class="about-author-meta">' +
               '<b>Nguyễn Việt Hùng</b>' +
-              '<span>Trợ lý Đội sản xuất 03</span>' +
+              '<span>Phản hồi & trợ giúp: <a href="mailto:studio.geminix2@gmail.com">studio.geminix2@gmail.com</a> · Zalo: <a href="tel:+84869699730">84869699730</a></span>' +
             '</div>' +
           '</div>' +
           '<div class="about-author-quote">' +
@@ -8807,7 +8807,7 @@ async function triggerPWAInstall(){
     '</div>' +
     '<div class="sheet-b" style="padding:16px;">' +
       '<div style="text-align:center;padding:10px 0 16px;">' +
-        '<img src="icon-192.png?v=5" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
+        '<img src="icon-192.png?v=6" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
         '<div style="font-weight:800;font-size:16px;color:#0f172a;">Tra cứu Công nhân ĐSX03</div>' +
         '<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Hoạt động 100% Ngoại tuyến · Đồng bộ 2 chiều Cloud</div>' +
       '</div>' +
