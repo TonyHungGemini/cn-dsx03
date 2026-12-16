@@ -8674,6 +8674,7 @@ async function triggerPWAInstall(){
   const isIOS = /iphone|ipad|ipod/.test(ua);
   const isInApp = /zalo|fbav|fban|messenger|bytedance|micromessenger|instagram|threads/i.test(ua);
   const isChromium = /chrome|chromium|edg|samsungbrowser|opera|brave/i.test(ua) && !isIOS;
+  const isSafariDesktop = /macintosh|mac os x/.test(ua) && /safari/.test(ua) && !isChromium && !/firefox|fxios/i.test(ua);
 
   // 2. If opened in Chromium on a fresh mobile phone or PC, wait up to 1.5s for beforeinstallprompt
   if(isChromium && !isInApp){
@@ -8774,12 +8775,22 @@ async function triggerPWAInstall(){
           '<li>Nhấn nút <b>"Thêm" (Add)</b> góc trên bên phải để hoàn tất.</li>' +
         '</ol>' +
       '</div>';
+  } else if(isSafariDesktop){
+    guideHtml =
+      '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px;margin-bottom:12px;">' +
+        '<div style="font-weight:800;color:#1e40af;font-size:14.5px;margin-bottom:8px;">📲 Cài đặt trên Safari (máy tính Mac):</div>' +
+        '<ol style="margin:0;padding-left:18px;color:#1e3a8a;font-size:13px;line-height:1.65;">' +
+          '<li>Trên thanh menu trên cùng của Safari, chọn <b>File</b> → <b>Add to Dock…</b> (hoặc <b>Thêm vào Dock</b>).</li>' +
+          '<li>Đặt tên cho ứng dụng rồi bấm <b>Add</b> để đưa biểu tượng ra Dock.</li>' +
+          '<li>Nếu Safari không có mục <b>Add to Dock</b>, hãy mở link này bằng <b>Chrome</b> hoặc <b>Edge</b> rồi bấm nút <b>📲 Cài App</b>.</li>' +
+        '</ol>' +
+      '</div>';
   } else {
     guideHtml =
       '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px;margin-bottom:12px;">' +
         '<div style="font-weight:800;color:#1e40af;font-size:14.5px;margin-bottom:8px;">📲 Kích hoạt Cài đặt 1-Click:</div>' +
         '<ul style="margin:0;padding-left:18px;color:#1e3a8a;font-size:13px;line-height:1.65;">' +
-          '<li><b>Trên Máy tính:</b> Bấm biểu tượng <b>Cài đặt (Install / ⊕)</b> nằm ngay trên thanh địa chỉ URL của Chrome / Edge.</li>' +
+          '<li><b>Trên Máy tính (Chrome / Edge):</b> Bấm biểu tượng <b>Cài đặt</b> ở bên phải thanh địa chỉ URL, hoặc mở menu <b>⋮</b> → <b>Cài đặt trang dưới dạng ứng dụng</b> (Install page as app). Nếu chưa thấy biểu tượng, bấm nút <b>📲 Cài App</b> ở góc trên bên phải app.</li>' +
           '<li><b>Điện thoại Android:</b> Mở menu <b>(⋮)</b> của Chrome → Chọn <b>"Cài đặt ứng dụng"</b>.</li>' +
         '</ul>' +
       '</div>' +
@@ -8796,7 +8807,7 @@ async function triggerPWAInstall(){
     '</div>' +
     '<div class="sheet-b" style="padding:16px;">' +
       '<div style="text-align:center;padding:10px 0 16px;">' +
-        '<img src="icon-192.png" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
+        '<img src="icon-192.png?v=4" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
         '<div style="font-weight:800;font-size:16px;color:#0f172a;">Tra cứu Công nhân ĐSX03</div>' +
         '<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Hoạt động 100% Ngoại tuyến · Đồng bộ 2 chiều Cloud</div>' +
       '</div>' +
