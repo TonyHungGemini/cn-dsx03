@@ -8922,7 +8922,7 @@ function openMoreMenu(){
           '<div class="more-menu-icon" style="background:#fef2f2;color:#dc2626;">↺</div>' +
           '<div class="more-menu-text">' +
             '<div class="more-menu-title">Đặt lại dữ liệu ban đầu</div>' +
-            '<div class="more-menu-desc">Khôi phục 340 hồ sơ công nhân về trạng thái xuất xưởng ban đầu</div>' +
+            '<div class="more-menu-desc">Đưa dữ liệu trên thiết bị này về trạng thái trống ban đầu</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
