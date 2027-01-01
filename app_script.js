@@ -1389,16 +1389,97 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function handleAvatarError(imgEl, name) {
-  if (!imgEl) return;
-  const current = imgEl.getAttribute("src") || "";
-  const driveMatch = current.match(/lh3\.googleusercontent\.com\/d\/([^=\/?#]+)/);
-  if (driveMatch && !imgEl.dataset.driveRetry) {
-    imgEl.dataset.driveRetry = "1";
-    imgEl.onerror = function(){ handleAvatarError(imgEl, name); };
-    imgEl.src = "https://drive.google.com/thumbnail?id=" + driveMatch[1] + "&sz=w1000";
-    return;
+// Ảnh Drive riêng tư: máy khác không đăng nhập tài khoản chủ Drive sẽ không tải được link công khai.
+// Khi đó lấy ảnh qua Apps Script (chạy dưới quyền chủ Drive) rồi lưu đệm lại cho các lần sau.
+const IMG_RECOVER_CACHE = Object.create(null);
+const IMG_RECOVER_QUEUE = [];
+let _imgRecoverActive = 0;
+const IMG_RECOVER_MAX = 2;
+
+function driveFidFromUrl(url){
+  const m = String(url || "").match(/(?:lh3\.googleusercontent\.com\/d\/|drive\.google\.com\/thumbnail\?id=)([^=&#\/?]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+function imgKeyFromFid(fid){
+  if (!fid) return null;
+  try {
+    const srcMap = (typeof window !== "undefined" && window.__IMG_MAP) ? window.__IMG_MAP : {};
+    for (const id in srcMap) {
+      const entry = srcMap[id];
+      if (!entry) continue;
+      for (const t in entry) {
+        if (String(entry[t]) === fid) return { id: String(id), t: t, k: t + ":" + id };
+      }
+    }
+    const m = JSON.parse(localStorage.getItem("cn_imgfiles_v1_dsx03") || "{}");
+    for (const k in m) {
+      if (String(m[k]) === fid) {
+        const i = k.indexOf(":");
+        if (i > 0) return { id: k.slice(i + 1), t: k.slice(0, i), k: k };
+      }
+    }
+  } catch(e){}
+  return null;
+}
+
+function applyRecoveredImgToDom(fid, dataUrl){
+  try {
+    document.querySelectorAll("img").forEach(el => {
+      const s = el.getAttribute("src") || "";
+      if (!fid || s.indexOf(fid) < 0) return;
+      delete el.dataset.driveRetry;
+      delete el.dataset.apiRetry;
+      el.onerror = null;
+      el.src = dataUrl;
+    });
+  } catch(e){}
+}
+
+function pumpImgRecoverQueue(){
+  while (_imgRecoverActive < IMG_RECOVER_MAX && IMG_RECOVER_QUEUE.length) {
+    const job = IMG_RECOVER_QUEUE.shift();
+    _imgRecoverActive++;
+    Promise.resolve().then(job.task).then(job.resolve, () => job.resolve(null)).finally(() => {
+      _imgRecoverActive--;
+      pumpImgRecoverQueue();
+    });
   }
+}
+
+function recoverImgFromDrive(fid){
+  fid = String(fid || "");
+  if (!fid) return Promise.resolve(null);
+  if (IMG_RECOVER_CACHE[fid]) return IMG_RECOVER_CACHE[fid];
+  const p = (async () => {
+    const info = imgKeyFromFid(fid);
+    if (info) {
+      const cur = IMG_OVR[info.k];
+      if (typeof cur === "string" && cur.startsWith("data:image/")) return cur;
+    }
+    if (typeof CFG === "undefined" || !CFG || !CFG.url || !CFG.key) return null;
+    const r = await new Promise(resolve => {
+      IMG_RECOVER_QUEUE.push({ task: () => api("getImage", { fileId: fid }), resolve: resolve });
+      pumpImgRecoverQueue();
+    });
+    if (r && r.ok && r.dataUrl && String(r.dataUrl).startsWith("data:image/")) {
+      const url = String(r.dataUrl);
+      if (info) {
+        IMG_OVR[info.k] = url;
+        idbPut(info.k, url);
+      }
+      applyRecoveredImgToDom(fid, url);
+      return url;
+    }
+    return null;
+  })();
+  IMG_RECOVER_CACHE[fid] = p;
+  p.then(url => { if (!url) delete IMG_RECOVER_CACHE[fid]; }, () => { delete IMG_RECOVER_CACHE[fid]; });
+  return p;
+}
+
+function showAvatarFallback(imgEl, name) {
+  if (!imgEl) return;
   imgEl.onerror = null;
   const parent = imgEl.parentElement;
   const init = getInitials(name);
@@ -1423,6 +1504,30 @@ function handleAvatarError(imgEl, name) {
   if (parent) {
     parent.replaceChild(div, imgEl);
   }
+}
+
+function handleAvatarError(imgEl, name) {
+  if (!imgEl) return;
+  const current = imgEl.getAttribute("src") || "";
+  const fid = driveFidFromUrl(current);
+  if (fid) {
+    if (current.indexOf("lh3.googleusercontent.com") >= 0 && !imgEl.dataset.driveRetry) {
+      imgEl.dataset.driveRetry = "1";
+      imgEl.onerror = function(){ handleAvatarError(imgEl, name); };
+      imgEl.src = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fid) + "&sz=w1000";
+      return;
+    }
+    if (!imgEl.dataset.apiRetry) {
+      imgEl.dataset.apiRetry = "1";
+      imgEl.onerror = function(){ handleAvatarError(imgEl, name); };
+      recoverImgFromDrive(fid).then(url => {
+        if (url) { imgEl.src = url; }
+        else { showAvatarFallback(imgEl, name); }
+      });
+      return;
+    }
+  }
+  showAvatarFallback(imgEl, name);
 }
 
 function loadImageFromFile(file){
@@ -1554,7 +1659,7 @@ function openImageViewer(id, type){
     '</div>' +
 
     '<div id="lightboxImgContainer" style="flex:1;width:100%;max-width:680px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;cursor:grab;">' +
-      '<img id="lightboxImg" src="' + uri + '" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.15s ease-out;transform-origin:center center;" alt="' + esc(typeLabel) + '">' +
+      '<img id="lightboxImg" src="' + uri + '" onerror="handleLightboxImgError(this)" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.15s ease-out;transform-origin:center center;" alt="' + esc(typeLabel) + '">' +
     '</div>' +
 
     '<div style="width:100%;max-width:680px;background:rgba(30,41,59,0.92);border-radius:14px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid rgba(255,255,255,0.12);">' +
@@ -3327,16 +3432,8 @@ function renderDriveBadge(driveUrl) {
   '</a>';
 }
 
-function handleImgSlotError(img, type) {
+function showImgSlotMissing(img, type) {
   if (!img) return;
-  const current = img.getAttribute("src") || "";
-  const driveMatch = current.match(/lh3\.googleusercontent\.com\/d\/([^=\/?#]+)/);
-  if (driveMatch && !img.dataset.driveRetry) {
-    img.dataset.driveRetry = "1";
-    img.onerror = function(){ handleImgSlotError(img, type); };
-    img.src = "https://drive.google.com/thumbnail?id=" + driveMatch[1] + "&sz=w1000";
-    return;
-  }
   img.onerror = null;
   const wrap = img.closest(".islot");
   if (!wrap) return;
@@ -3356,6 +3453,41 @@ function handleImgSlotError(img, type) {
     }
     wrap.insertBefore(errNotice, wrap.querySelector(".ibtns"));
   }
+}
+
+function handleImgSlotError(img, type) {
+  if (!img) return;
+  const current = img.getAttribute("src") || "";
+  const fid = driveFidFromUrl(current);
+  if (fid) {
+    if (current.indexOf("lh3.googleusercontent.com") >= 0 && !img.dataset.driveRetry) {
+      img.dataset.driveRetry = "1";
+      img.onerror = function(){ handleImgSlotError(img, type); };
+      img.src = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fid) + "&sz=w1000";
+      return;
+    }
+    if (!img.dataset.apiRetry) {
+      img.dataset.apiRetry = "1";
+      img.onerror = function(){ handleImgSlotError(img, type); };
+      recoverImgFromDrive(fid).then(url => {
+        if (url) { img.src = url; }
+        else { showImgSlotMissing(img, type); }
+      });
+      return;
+    }
+  }
+  showImgSlotMissing(img, type);
+}
+
+function handleLightboxImgError(img) {
+  if (!img) return;
+  const fid = driveFidFromUrl(img.getAttribute("src") || "");
+  if (!fid || img.dataset.recovering) return;
+  img.dataset.recovering = "1";
+  recoverImgFromDrive(fid).then(url => {
+    if (url) { img.src = url; }
+    img.dataset.recovering = "";
+  });
 }
 
 function renderImgSlot(id, type, label) {
@@ -6717,15 +6849,19 @@ function clearImgCache(){
   if(!confirm("Xóa bộ nhớ đệm ảnh cục bộ trên máy này? Ảnh gốc trên Google Drive vẫn được giữ nguyên.")){ return; }
   try {
     IMG_OVR = {};
+    Object.keys(IMG_RECOVER_CACHE).forEach(k => delete IMG_RECOVER_CACHE[k]);
     localStorage.removeItem("cn_imgfiles_v1_dsx03");
-    idbOpen().then(db => {
-      const tx = db.transaction("images", "readwrite");
-      tx.objectStore("images").clear();
+    try { window.__IMG_MAP = {}; } catch(e){}
+    // Ảnh đang chờ tải lên nằm trong bộ đệm vừa xóa thì không còn dữ liệu để gửi
+    setPendImg([]);
+    idbOpen().then(() => {
+      if(!_db) return;
+      try { _db.transaction("imgs", "readwrite").objectStore("imgs").clear(); } catch(e){}
     }).then(() => {
       addLog("Dọn cache ảnh", "Đã xóa toàn bộ bộ đệm ảnh cục bộ");
       toast("Đã dọn dẹp bộ đệm ảnh ✓");
       render();
-      if(CFG.url && CFG.key) syncNow(true);
+      if(CFG.url && CFG.key) syncNow(true, true);
     });
   }catch(e){
     toast("Lỗi khi dọn cache: " + e.message);
@@ -7332,6 +7468,12 @@ async function fetchServerImages(imgs, deleted){
         liveChanged = true;
       }
       if(fid){
+        // Máy chủ đã thay ảnh mới (fid khác): bỏ bản lưu đệm cũ trên máy này để không hiển thị ảnh lỗi thời.
+        if(map[key] && String(map[key]) !== String(fid) && IMG_OVR[key] && IMG_OVR[key] !== DEL){
+          delete IMG_OVR[key];
+          idbDel(key);
+          liveChanged = true;
+        }
         if(!window.__IMG_MAP[id]) window.__IMG_MAP[id] = {};
         window.__IMG_MAP[id][t] = fid;
         if(map[key] !== fid){
@@ -8857,7 +8999,7 @@ async function triggerPWAInstall(){
     '</div>' +
     '<div class="sheet-b" style="padding:16px;">' +
       '<div style="text-align:center;padding:10px 0 16px;">' +
-        '<img src="icon-192.png?v=8" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
+        '<img src="icon-192.png?v=9" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
         '<div style="font-weight:800;font-size:16px;color:#0f172a;">Tra cứu Công nhân ĐSX03</div>' +
         '<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Hoạt động 100% Ngoại tuyến · Đồng bộ 2 chiều Cloud</div>' +
       '</div>' +
