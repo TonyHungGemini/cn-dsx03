@@ -37,6 +37,7 @@ const FIELDS = [
 ];
 
 const TO_LIST = ["Tổ 1","Tổ 2","Tổ 3","Tổ 4","Tổ 5","Tổ 6","Tổ 7","Tổ 8"];
+const ROOM_TEAM_LIST = TO_LIST.concat(["ĐSX"]);
 
 /* ==========================================================================
    ĐA NGÔN NGỮ VIETNAMESE / KHMER (VI/KM) — lớp dịch giao diện nhân viên
@@ -287,6 +288,15 @@ const KM = {
   "Nhóm máu": "ក្រុមឈាម",
   "Không lưu được: ": "មិនអាចរក្សាទុកបាន: ",
   " (chỉ quản trị viên được sửa)": " (មានតែអ្នកគ្រប់គ្រងទេដែលកែបាន)",
+  "Ngoài dãy": "ក្រៅជួរ",
+  "Tất cả tổ (KV)": "គ្រប់ក្រុម (KV)",
+  "📊 Thống kê phòng": "📊 ស្ថិតិបន្ទប់",
+  "Tổ đa số của người ở": "ក្រុមភាគច្រើនរបស់អ្នកស្នាក់នៅ",
+  "Phòng thuộc Tổ đa số của người ở": "បន្ទប់តាមក្រុមភាគច្រើនរបស់អ្នកស្នាក់នៅ",
+  "Chưa rõ tổ": "មិនទាន់ដឹងក្រុម",
+  "Chưa phân loại tổ": "មិនទាន់បែងចែកក្រុម",
+  "Thống kê phòng": "ស្ថិតិបន្ទប់",
+  "Tổng người dãy chính": "ចំនួនមនុស្សជួរបន្ទប់ចម្បង",
 };
 
 function t(vi){
@@ -308,6 +318,7 @@ const STATIC_I18N = [
   ["#tabRooms", "🏠 Phòng"],
   ["#bLog", "🔔 Nhật ký"],
   ["#bSettings", "⚙️ Cài đặt"],
+  ["#bRoomStats", "📊 Thống kê phòng"],
   ["#bnavPeople .bnav-label", "Công nhân"],
   ["#bnavRooms .bnav-label", "Phòng ở"],
   ["#bnavAdd .bnav-label", "Thêm mới"],
@@ -1101,6 +1112,7 @@ let state = {
   view: "people", // "people" | "rooms"
   // Room specific filters
   roomBlock: "",
+  roomTo: "",
   roomCap: "",
   roomChu: "",
   roomType: ""
@@ -1114,6 +1126,62 @@ function normalizeRoom(value){
   // Only collapse a recognizable letter-and-number code, not a named location.
   const match = text.match(/^(?:ph[oò]ng\s+)?([a-z])\s*(\d+)$/i);
   return match ? match[1].toUpperCase() + match[2] : text;
+}
+
+const ROOM_META_KEY = "cn_room_meta_v1_dsx03";
+const STANDARD_ROOM_LIST = (function(){
+  const list = [];
+  "ABCDEFGHIJKLMNO".split("").forEach(letter => {
+    for(let n = 1; n <= 10; n++) list.push(letter + n);
+  });
+  for(let n = 1; n <= 9; n++) list.push("P" + n);
+  return list;
+})();
+
+function loadRoomMeta(){
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ROOM_META_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch(e){ return {}; }
+}
+let ROOM_META = loadRoomMeta();
+
+function getRoomMeta(r){
+  if(!r) return {};
+  return ROOM_META[normalizeRoom(r)] || {};
+}
+
+function getRoomAssignedTeam(r){
+  const meta = getRoomMeta(r);
+  return ROOM_TEAM_LIST.indexOf(meta.to) >= 0 ? meta.to : "";
+}
+
+function setRoomAssignedTeam(r, team){
+  if(!r) return;
+  const key = normalizeRoom(r);
+  const meta = Object.assign({}, ROOM_META[key] || {});
+  if(ROOM_TEAM_LIST.indexOf(team) >= 0) meta.to = team;
+  else delete meta.to;
+  if(Object.keys(meta).length) ROOM_META[key] = meta;
+  else delete ROOM_META[key];
+  try { localStorage.setItem(ROOM_META_KEY, JSON.stringify(ROOM_META)); } catch(e){}
+}
+
+function getMissingStandardRooms(){
+  const present = new Set();
+  DATA.forEach(p => {
+    if(p.deleted) return;
+    const raw = roomKey(p);
+    if(raw === NO_ROOM) return;
+    const norm = normalizeRoom(raw);
+    if(STANDARD_ROOM_LIST.indexOf(norm) >= 0) present.add(norm);
+  });
+  return STANDARD_ROOM_LIST.filter(r => !present.has(r)).map(r => ({
+    name: r,
+    block: getRoomBlock(r),
+    team: getRoomTeam(r),
+    assigned: !!getRoomAssignedTeam(r)
+  }));
 }
 
 function normalizeTreeSection(value){
@@ -1137,21 +1205,79 @@ function roomKey(p){
   return (p.phong_o||"").trim() || NO_ROOM;
 }
 
+function roomLetterNumber(r){
+  if(!r || r === NO_ROOM) return null;
+  const norm = normalizeRoom(r);
+  const m = norm.match(/^([A-P])(\d+)$/i);
+  return m ? { letter: m[1].toUpperCase(), num: parseInt(m[2], 10) } : null;
+}
+
 function getRoomBlock(r){
   if(!r || r === NO_ROOM) return "Chưa có phòng";
-  const trimR = r.trim();
-  const m = trimR.match(/^([A-Za-z]+)/);
-  if(m){
-    const prefix = m[1].toUpperCase();
-    if(prefix === "POPOK" || prefix === "POP") return "Dãy Popok";
-    if(prefix === "NH" || prefix === "NHA") return "Dãy Nhà";
-    if(prefix === "QU" || prefix === "QUAN") return "Dãy Quán";
-    if(prefix.length === 1) return "Dãy " + prefix;
-  }
-  const low = noAccent(trimR);
-  if(low.includes("quan")) return "Dãy Quán";
-  if(low.includes("nha")) return "Dãy Nhà";
-  return "Dãy Khác";
+  const m = normalizeRoom(r).match(/^([A-P])\d+$/i);
+  if(m) return "Dãy " + m[1].toUpperCase();
+  return "Ngoài dãy";
+}
+
+function getRoomDerivedTeam(r){
+  if(!r || r === NO_ROOM) return "";
+  const counts = {};
+  DATA.forEach(p => {
+    if(p.deleted || roomKey(p) !== r) return;
+    const to = String(p.to || "").trim();
+    if(TO_LIST.indexOf(to) >= 0) counts[to] = (counts[to] || 0) + 1;
+  });
+  const ranked = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || TO_LIST.indexOf(a) - TO_LIST.indexOf(b));
+  if(ranked.length) return ranked[0];
+  const kvCounts = {};
+  DATA.forEach(p => {
+    if(p.deleted || roomKey(p) !== r) return;
+    const m = noAccent(String(p.khu_vuc || "").trim()).match(/^(?:kv|khu vuc)\s*0?(\d+)$/);
+    if(m){
+      const to = "Tổ " + m[1];
+      if(TO_LIST.indexOf(to) >= 0) kvCounts[to] = (kvCounts[to] || 0) + 1;
+    }
+  });
+  const kvRanked = Object.keys(kvCounts).sort((a, b) => kvCounts[b] - kvCounts[a]);
+  return kvRanked[0] || "";
+}
+
+function getRoomTeam(r){
+  if(!r || r === NO_ROOM) return "";
+  return getRoomAssignedTeam(r) || getRoomDerivedTeam(r);
+}
+
+function roomTeamIcon(team){
+  return team === "ĐSX" ? "🏭" : "👷";
+}
+
+function roomTeamBadgeText(team){
+  if(!team) return "";
+  const kv = teamKvLabel(team);
+  return (team === "ĐSX" ? "ĐSX" : tTo(team)) + (kv ? " · " + kv : "");
+}
+
+function teamOptionLabel(team){
+  if(team === "ĐSX") return "ĐSX (tạm quản lý)";
+  const kv = teamKvLabel(team);
+  return tTo(team) + (kv ? " (" + kv + ")" : "");
+}
+
+function roomTeamSortIndex(team){
+  if(team === "__none") return 999;
+  const i = ROOM_TEAM_LIST.indexOf(team);
+  return i >= 0 ? i : 500;
+}
+
+function teamKvLabel(team){
+  const m = String(team || "").match(/(\d+)/);
+  return m ? "KV" + m[1] : "";
+}
+
+function teamFullLabel(team){
+  if(!team) return "Chưa rõ tổ";
+  const kv = teamKvLabel(team);
+  return kv ? team + " (" + kv + ")" : team;
 }
 
 function allRooms(){
@@ -1169,9 +1295,10 @@ function allRoomBlocks(){
     const r = roomKey(p);
     blocks.add(getRoomBlock(r));
   });
+  const rank = x => x === "Chưa có phòng" ? 3 : (x === "Ngoài dãy" ? 2 : 1);
   return Array.from(blocks).sort((a, b) => {
-    if(a === "Chưa có phòng") return 1;
-    if(b === "Chưa có phòng") return -1;
+    const ra = rank(a), rb = rank(b);
+    if(ra !== rb) return ra - rb;
     return a.localeCompare(b, "vi", {numeric:true});
   });
 }
@@ -2596,6 +2723,9 @@ function filteredRooms(){
     // Room Block filter
     if(state.roomBlock && blk !== state.roomBlock) continue;
 
+    // Room Team filter
+    if(state.roomTo && getRoomTeam(r) !== state.roomTo) continue;
+
     // Room Capacity filter
     if(state.roomCap === "1" && ppl.length !== 1) continue;
     if(state.roomCap === "2-3" && (ppl.length < 2 || ppl.length > 3)) continue;
@@ -2763,9 +2893,65 @@ function renderPeople(){
 }
 
 /* ---------- Render List Phòng Ở (Room Categorization View) ---------- */
+function getFilteredMissingRooms(){
+  let list = getMissingStandardRooms();
+  const q = noAccent(String(state.q || "").trim());
+  if(q){
+    list = list.filter(m => {
+      const hay = noAccent([m.name, m.block, m.team || "", m.team ? teamFullLabel(m.team) : ""].join(" "));
+      return hay.indexOf(q) >= 0;
+    });
+  }
+  if(state.roomBlock) list = list.filter(m => m.block === state.roomBlock);
+  if(state.roomTo) list = list.filter(m => m.team === state.roomTo);
+  if(state.roomCap || state.roomType || state.roomChu === "has_chu") list = [];
+  return list;
+}
+
+function missingRoomsSectionHtml(missing){
+  const allMissing = getMissingStandardRooms();
+  if(!allMissing.length) return "";
+  const assignedCount = allMissing.filter(m => m.assigned).length;
+  const allAssigned = assignedCount === allMissing.length;
+  let html = '<div class="missing-rooms-box">';
+  html += '<div class="missing-rooms-head">';
+  html += '<div><b>🧩 Phòng còn thiếu so với chuẩn A–P: ' + allMissing.length + ' / ' + STANDARD_ROOM_LIST.length + '</b>';
+  html += '<div style="margin-top:2px;">Chuẩn gồm A1–O10 (150 phòng) và P1–P9 (9 phòng). ' + (allAssigned ? '✅ Đã gán đủ phân loại. Bấm vào thẻ phòng để xem hoặc thêm người.' : 'Chọn Tổ (KV) hoặc ĐSX để đưa phòng vào thống kê.') + '</div></div>';
+  html += '<span class="missing-rooms-count' + (allAssigned ? ' done' : '') + '">' + (allAssigned ? '✅ ' : '') + assignedCount + '/' + allMissing.length + ' đã gán</span>';
+  html += '</div>';
+  if(!missing.length){
+    html += '<div style="padding:10px 12px;font-size:12px;color:#64748b;">Không có phòng thiếu nào khớp bộ lọc hiện tại.</div>';
+  } else {
+    missing.forEach(m => {
+      const assigned = !!m.team;
+      const isDsx = m.team === "ĐSX";
+      const options = '<option value="">— Chọn tổ (KV) / ĐSX —</option>' + ROOM_TEAM_LIST.map(to =>
+        '<option value="' + to + '"' + (to === m.team ? ' selected' : '') + '>' + esc(teamOptionLabel(to)) + '</option>'
+      ).join("");
+      html += '<div class="card missing-room-card' + (assigned ? ' assigned' : '') + (isDsx ? ' dsx' : '') + '" data-room="' + esc(m.name) + '">';
+      html += '  <div class="nm">';
+      html += '    <span>🏠 ' + esc(m.name) + '</span>';
+      html += '    <span class="pill" style="font-size:11px;background:#ffedd5;color:#c2410c;font-weight:700;">🏷️ ' + esc(m.block) + '</span>';
+      html += '    <span class="pill" style="font-size:11px;background:#f1f5f9;color:#475569;font-weight:700;">📭 Chưa có người</span>';
+      html += '    ' + (assigned
+        ? '<span class="pill" style="font-size:11px;' + (isDsx ? 'background:#e0e7ff;color:#3730a3;' : 'background:#dcfce7;color:#166534;') + 'font-weight:700;">' + roomTeamIcon(m.team) + ' ' + esc(roomTeamBadgeText(m.team)) + '</span>'
+        : '<span class="pill" style="font-size:11px;background:#fef2f2;color:#b91c1c;font-weight:700;">⚠️ Chưa gán tổ</span>');
+      html += '  </div>';
+      html += '  <div class="missing-room-assign">';
+      html += '    <span>👷 Phân loại:</span>';
+      html += '    <select class="missing-room-team" data-room-team="' + esc(m.name) + '" aria-label="Chọn tổ hoặc ĐSX cho phòng ' + esc(m.name) + '">' + options + '</select>';
+      html += '  </div>';
+      html += '</div>';
+    });
+  }
+  html += '</div>';
+  return html;
+}
+
 function renderRooms(){
   const groups = filteredRooms();
   const keys = rankSearchRooms(groups, state.q);
+  const missingRooms = getFilteredMissingRooms();
 
   const totalPpl = Object.values(groups).reduce((acc, ppl) => acc + ppl.length, 0);
   document.getElementById("count").textContent = keys.length + t(" phòng (") + totalPpl + t(" người)");
@@ -2773,12 +2959,18 @@ function renderRooms(){
   if(tbStatus) tbStatus.textContent = keys.length + t(" phòng (") + totalPpl + t(" người)");
   const list = document.getElementById("list");
 
+  let html = missingRoomsSectionHtml(missingRooms);
+
   if(!keys.length){
-    list.innerHTML = '<div class="empty">' + t("Không có phòng nào khớp với bộ lọc phân loại hiện tại.") + '</div>';
+    if(!html){
+      list.innerHTML = '<div class="empty">' + t("Không có phòng nào khớp với bộ lọc phân loại hiện tại.") + '</div>';
+    } else {
+      list.innerHTML = html;
+    }
+    _lastPeopleHtml = null;
     return;
   }
 
-  let html = "";
   for(const r of keys){
     const ppl = groups[r];
     const blk = getRoomBlock(r);
@@ -2817,11 +3009,19 @@ function renderRooms(){
     if(countGt > 0) compMeta.push(countGt + " " + t("Gia thuộc"));
     const toNames = Array.from(new Set(ppl.map(p => p.to).filter(Boolean))).join(", ");
     if(toNames) compMeta.push(toNames);
+    const primaryTeam = getRoomTeam(r);
+    const blkStyle = blk === "Ngoài dãy"
+      ? "background:#ffedd5;color:#c2410c;"
+      : (blk === "Chưa có phòng" ? "background:#f1f5f9;color:#475569;" : "background:#e0f2fe;color:#0369a1;");
+    const teamTag = (r !== NO_ROOM && primaryTeam)
+      ? '<span class="pill" style="font-size:11px;' + (primaryTeam === "ĐSX" ? 'background:#e0e7ff;color:#3730a3;' : 'background:#dcfce7;color:#166534;') + 'font-weight:700;">' + roomTeamIcon(primaryTeam) + ' ' + esc(roomTeamBadgeText(primaryTeam)) + '</span>'
+      : '';
 
     html += '<div class="card" data-room="'+esc(r)+'">'+
       '<div class="nm">'+
       '<span>🏠 '+esc(r)+'</span>'+
-      '<span class="pill" style="font-size:11px;background:#e0f2fe;color:#0369a1;font-weight:700;">🏷️ '+esc(t(blk))+'</span>'+
+      '<span class="pill" style="font-size:11px;'+blkStyle+'font-weight:700;">🏷️ '+esc(t(blk))+'</span>'+
+      teamTag+
       capTag+
       leaderTag+
       '</div>'+
@@ -2845,6 +3045,24 @@ function openRoom(room){
   const ppl = DATA.filter(p => !p.deleted && roomKey(p) === room).sort((a,b) => (b.chu_phong?1:0)-(a.chu_phong?1:0) || (a.ten_that||"").localeCompare(b.ten_that||"", "vi"));
   const blk = getRoomBlock(room);
   const leader = ppl.find(p => p.chu_phong);
+  const roomTeam = getRoomTeam(room);
+  const roomTeamBadge = roomTeam
+    ? ' <span class="pill" style="font-size:12px;' + (roomTeam === "ĐSX" ? 'background:#e0e7ff;color:#3730a3;' : 'background:#dcfce7;color:#166534;') + 'font-weight:700;">' + roomTeamIcon(roomTeam) + ' ' + esc(roomTeamBadgeText(roomTeam)) + '</span>'
+    : '';
+  const assignedTeam = getRoomAssignedTeam(room);
+  const derivedTeam = getRoomDerivedTeam(room);
+  const autoTeamLabel = ppl.length
+    ? ('Tự động theo người ở' + (derivedTeam ? ' (' + teamFullLabel(derivedTeam) + ')' : ' (Chưa rõ tổ)'))
+    : '— Chưa gán tổ —';
+  const teamAssignStyle = assignedTeam === "ĐSX"
+    ? "background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;"
+    : (ppl.length ? "background:#f8fafc;border:1px solid #e2e8f0;color:#334155;" : "background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;");
+  const roomTeamAssignHtml = '<div style="' + teamAssignStyle + 'border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+    '<span>👷 Phân loại phòng:</span>' +
+    '<select id="roomAssignTeam" class="missing-room-team" data-room-team="' + esc(room) + '">' +
+    '<option value="">' + esc(autoTeamLabel) + '</option>' +
+    ROOM_TEAM_LIST.map(to => '<option value="' + to + '"' + (to === assignedTeam ? ' selected' : '') + '>' + esc(teamOptionLabel(to)) + '</option>').join("") +
+    '</select></div>';
 
   let rows = "";
   for(const p of ppl){
@@ -2884,7 +3102,7 @@ function openRoom(room){
   const sheet = document.getElementById("sheet");
   sheet.innerHTML =
     '<div class="sheet-h">'+
-    '<h2>🏠 Phòng '+esc(room)+' <span class="pill" style="font-size:12px;background:#e0f2fe;color:#0369a1">🏷️ '+esc(t(blk))+'</span></h2>'+
+    '<h2>🏠 Phòng '+esc(room)+' <span class="pill" style="font-size:12px;'+(blk === "Ngoài dãy" ? "background:#ffedd5;color:#c2410c" : "background:#e0f2fe;color:#0369a1")+'">🏷️ '+esc(t(blk))+'</span>'+roomTeamBadge+'</h2>'+
     '<button class="x" id="bClose">×</button>'+
     '</div>'+
     '<div class="sheet-b">'+
@@ -2892,6 +3110,7 @@ function openRoom(room){
     '<span>👥 <b>'+ppl.length+'</b>' + t(" người") + '</span>'+
     (leader ? (' · 👑 Chủ phòng: <b>'+esc(leader.ten_that)+'</b>') : ' · <span style="color:#ea580c;font-weight:700">⚠️ Chưa có chủ phòng</span>')+
     '</div>'+
+    roomTeamAssignHtml+
     (rows || '<div class="empty">Phòng trống.</div>')+
     '</div>'+
     '<div class="sheet-f">'+
@@ -2901,6 +3120,19 @@ function openRoom(room){
   document.getElementById("overlay").classList.add("show");
   document.getElementById("bClose").onclick = closeEdit;
   document.getElementById("bAddP").onclick = () => openEdit("__new__", room, room);
+  const roomAssignSel = document.getElementById("roomAssignTeam");
+  if(roomAssignSel){
+    roomAssignSel.onclick = e => e.stopPropagation();
+    roomAssignSel.onchange = e => {
+      const team = e.target.value || "";
+      setRoomAssignedTeam(room, team);
+      if(team) toast("Đã phân loại phòng " + room + " vào " + teamFullLabel(team) + " ✓");
+      else if(ppl.length) toast("Đã trả phòng " + room + " về tự động (" + (derivedTeam ? teamFullLabel(derivedTeam) : "chưa rõ tổ") + ")");
+      else toast("Đã bỏ phân loại phòng " + room);
+      render();
+      openRoom(room);
+    };
+  }
 
   sheet.querySelector(".sheet-b").onclick = e => {
     const missBtn = e.target.closest(".pill-missing-cmnd");
@@ -5619,6 +5851,292 @@ function printMissingCmndReport() {
   printWindow.document.close();
 }
 
+/* ---------- Thống kê phòng theo Tổ (KV), Dãy A–P và Ngoài dãy ---------- */
+let currentRoomStatTab = "to";
+
+function compareMainRooms(a, b){
+  const pa = roomLetterNumber(a.name);
+  const pb = roomLetterNumber(b.name);
+  if(pa && pb){
+    const la = pa.letter.charCodeAt(0), lb = pb.letter.charCodeAt(0);
+    if(la !== lb) return la - lb;
+    return pa.num - pb.num;
+  }
+  if(pa) return -1;
+  if(pb) return 1;
+  return a.name.localeCompare(b.name, "vi", { numeric: true });
+}
+
+function getRoomsForStats(){
+  const active = DATA.filter(p => !p.deleted);
+  const roomMap = {};
+  active.forEach(p => {
+    const r = roomKey(p);
+    if(!roomMap[r]) roomMap[r] = [];
+    roomMap[r].push(p);
+  });
+  const main = [];
+  const outside = [];
+  Object.keys(roomMap).forEach(r => {
+    if(r === NO_ROOM) return;
+    const ppl = roomMap[r];
+    const item = { name: r, ppl: ppl, block: getRoomBlock(r), team: getRoomTeam(r), leader: ppl.find(x => x.chu_phong) || null };
+    if(item.block === "Ngoài dãy") outside.push(item);
+    else main.push(item);
+  });
+  const missing = getMissingStandardRooms().map(m => ({
+    name: m.name,
+    ppl: [],
+    block: m.block,
+    team: m.team,
+    leader: null,
+    missing: true
+  }));
+  missing.forEach(item => main.push(item));
+  main.sort(compareMainRooms);
+  outside.sort((a, b) => (a.team || "zzzz").localeCompare(b.team || "zzzz", "vi", { numeric: true }) || a.name.localeCompare(b.name, "vi", { numeric: true }));
+  return { active: active, roomMap: roomMap, main: main, outside: outside, noRoomPpl: roomMap[NO_ROOM] || [], missing: missing };
+}
+
+function roomStatChips(items, outside){
+  return items.map(item =>
+    '<button type="button" class="room-stat-chip' + (outside ? ' outside' : '') + (item.missing ? ' missing' : '') + '" data-room-stat-open="' + esc(item.name) + '" title="' + (item.missing ? 'Phòng chưa có người trong dữ liệu — bấm để gán tổ / thêm người' : 'Mở chi tiết phòng ' + esc(item.name)) + '">🏠 ' + esc(item.name) + ' <span>' + item.ppl.length + '</span></button>'
+  ).join("");
+}
+
+function roomComposition(item){
+  const ld = item.ppl.filter(p => p.loai === "Lao động").length;
+  const gt = item.ppl.filter(p => p.loai === "Gia thuộc").length;
+  const parts = [];
+  if(ld) parts.push(ld + " LĐ");
+  if(gt) parts.push(gt + " GT");
+  return parts.join(" / ") || "—";
+}
+
+function showRoomStatsManager(initTab){
+  if(initTab) currentRoomStatTab = initTab;
+  const sheet = document.getElementById("sheet");
+  if(!sheet) return;
+  const data = getRoomsForStats();
+  const mainPpl = data.main.reduce((sum, item) => sum + item.ppl.length, 0);
+  const outsidePpl = data.outside.reduce((sum, item) => sum + item.ppl.length, 0);
+  const noRoomPpl = data.noRoomPpl.length;
+
+  let html = '';
+  html += '<div class="sheet-h" style="border-bottom:1px solid #bae6fd;background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 100%);">';
+  html += '  <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">';
+  html += '    <span style="font-size:22px;">📊</span>';
+  html += '    <div>';
+  html += '      <h2 style="font-size:16px;color:#075985;margin:0;">Thống kê phòng theo Tổ &amp; Dãy</h2>';
+  html += '      <div style="font-size:11.5px;color:#0369a1;margin-top:1px;">Chuẩn A–P · Tổ (KV) &amp; ĐSX · Ngoài dãy theo dõi riêng</div>';
+  html += '    </div>';
+  html += '  </div>';
+  html += '  <button class="x" id="bCloseRoomStats">×</button>';
+  html += '</div>';
+
+  html += '<div class="sheet-b" style="padding:14px;">';
+  html += '<div class="room-stat-kpi-grid">';
+  html += '  <div class="room-stat-kpi"><b>' + data.main.length + '</b><span>🏠 Phòng trong dãy A–P</span></div>';
+  html += '  <div class="room-stat-kpi"><b>' + mainPpl + '</b><span>👥 Người trong dãy chính</span></div>';
+  html += '  <div class="room-stat-kpi outside"><b>' + data.outside.length + '</b><span>📍 Phòng ngoài dãy</span></div>';
+  html += '  <div class="room-stat-kpi outside"><b>' + outsidePpl + '</b><span>👥 Người ngoài dãy</span></div>';
+  html += '</div>';
+  if(noRoomPpl > 0){
+    html += '<div style="font-size:11.5px;color:#64748b;margin:-4px 0 10px;">🏠 Chưa có phòng: <b>' + noRoomPpl + '</b> người (không cộng vào dãy chính hoặc ngoài dãy)</div>';
+  } else {
+    html += '<div style="margin-bottom:10px;"></div>';
+  }
+  const missingRooms = data.missing || [];
+  if(missingRooms.length){
+    const assignedMissing = missingRooms.filter(m => m.team).length;
+    html += '<div style="font-size:11.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:7px 10px;margin:-4px 0 10px;line-height:1.45;">🧩 <b>Thiếu ' + missingRooms.length + ' phòng chuẩn A–P chưa có người:</b> ' + missingRooms.map(m => esc(m.name)).join(', ') + ' · Đã gán tổ: <b>' + assignedMissing + '/' + missingRooms.length + '</b>. Vào mục 🏠 Phòng để chọn Tổ (KV) hoặc ĐSX cho từng phòng.</div>';
+  }
+
+  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">';
+  html += '  <button type="button" class="btn" id="bExportRoomStatsExcel" style="background:#f0fdf4;color:#166534;border-color:#bbf7d0;font-weight:700;">⬇️ Xuất Excel thống kê phòng</button>';
+  html += '</div>';
+
+  const tabs = [
+    ["to", "👷 Theo Tổ (KV) & ĐSX"],
+    ["block", "🏢 Dãy A–P (" + data.main.length + ")"],
+    ["outside", "📍 Ngoài dãy (" + data.outside.length + ")"]
+  ];
+  html += '<div class="disc-tabs-bar" style="border-color:#bae6fd;">';
+  tabs.forEach(tab => {
+    const isAct = currentRoomStatTab === tab[0];
+    html += '<button type="button" class="disc-tab-btn' + (isAct ? ' on' : '') + '" data-room-stat-tab="' + tab[0] + '" style="' + (isAct ? 'color:#0369a1;font-weight:700;' : '') + '">' + tab[1] + '</button>';
+  });
+  html += '</div>';
+
+  if(currentRoomStatTab === "to"){
+    if(!data.main.length){
+      html += '<div style="text-align:center;padding:26px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;color:#64748b;font-size:13px;">Chưa có phòng nào trong dãy A–P.</div>';
+    } else {
+      const byTeam = {};
+      data.main.forEach(item => {
+        const key = item.team || "__none";
+        if(!byTeam[key]) byTeam[key] = [];
+        byTeam[key].push(item);
+      });
+      const teamOrder = Object.keys(byTeam).sort((a, b) => roomTeamSortIndex(a) - roomTeamSortIndex(b));
+      teamOrder.forEach(teamKey => {
+        const rooms = byTeam[teamKey].slice().sort(compareMainRooms);
+        const teamPpl = rooms.reduce((sum, item) => sum + item.ppl.length, 0);
+        const byLetter = {};
+        rooms.forEach(item => {
+          const ln = roomLetterNumber(item.name);
+          const letter = ln ? ln.letter : "#";
+          if(!byLetter[letter]) byLetter[letter] = [];
+          byLetter[letter].push(item);
+        });
+        const letterKeys = Object.keys(byLetter).sort((a, b) => {
+          if(a === "#") return 1;
+          if(b === "#") return -1;
+          return a.localeCompare(b);
+        });
+        let rows = '';
+        letterKeys.forEach(letter => {
+          const letterRooms = byLetter[letter].slice().sort(compareMainRooms);
+          const letterPpl = letterRooms.reduce((sum, item) => sum + item.ppl.length, 0);
+          rows += '<tr>' +
+            '<td style="white-space:nowrap;"><b>' + (letter === "#" ? "Khác" : "Dãy " + letter) + '</b></td>' +
+            '<td><span class="stat-badge" style="background:#e0f2fe;color:#0369a1;">' + letterRooms.length + '</span></td>' +
+            '<td><b style="color:#0f766e;">' + letterPpl + '</b></td>' +
+            '<td>' + roomStatChips(letterRooms, false) + '</td>' +
+            '</tr>';
+        });
+        const teamLabel = teamKey === "__none" ? "" : teamKey;
+        const isDsxTeam = teamKey === "ĐSX";
+        const groupTitle = teamKey === "__none" ? "Chưa gán tổ / chưa rõ tổ" : (isDsxTeam ? "ĐSX (tạm quản lý)" : teamFullLabel(teamLabel));
+        const hasMissingInGroup = rooms.some(item => item.missing);
+        let groupSub = "Phòng thuộc Tổ đa số của người ở";
+        if(isDsxTeam) groupSub = "Phòng do ĐSX đang tạm quản lý";
+        if(hasMissingInGroup){
+          if(teamKey === "__none") groupSub = "Phòng chưa có người — chọn Tổ (KV) hoặc ĐSX trong mục Phòng";
+          else groupSub = "Phòng chưa có người đã gán " + (isDsxTeam ? "ĐSX" : "Tổ");
+        }
+        html += '<div class="room-stat-group">';
+        html += '  <div class="room-stat-group-head">';
+        html += '    <div><b>' + (isDsxTeam ? '🏭' : '👷') + ' ' + esc(groupTitle) + '</b><div style="font-size:11px;color:#64748b;margin-top:1px;">' + esc(groupSub) + '</div></div>';
+        html += '    <div style="text-align:right;font-size:11.5px;color:#0f766e;font-weight:700;white-space:nowrap;">' + rooms.length + ' phòng<br>' + teamPpl + ' người</div>';
+        html += '  </div>';
+        html += '  <div style="overflow-x:auto;"><table class="stat-table"><thead><tr><th>Dãy</th><th>Phòng</th><th>Người</th><th>Danh sách phòng (bấm để mở)</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+        html += '</div>';
+      });
+    }
+  } else if(currentRoomStatTab === "block"){
+    if(!data.main.length){
+      html += '<div style="text-align:center;padding:26px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;color:#64748b;font-size:13px;">Chưa có phòng nào trong dãy A–P.</div>';
+    } else {
+      const byBlock = {};
+      data.main.forEach(item => {
+        if(!byBlock[item.block]) byBlock[item.block] = [];
+        byBlock[item.block].push(item);
+      });
+      const blockOrder = Object.keys(byBlock).sort((a, b) => compareMainRooms(byBlock[a][0], byBlock[b][0]));
+      blockOrder.forEach(blockName => {
+        const rooms = byBlock[blockName].slice().sort(compareMainRooms);
+        const peopleCount = rooms.reduce((sum, item) => sum + item.ppl.length, 0);
+        html += '<div class="room-stat-group">';
+        html += '  <div class="room-stat-group-head">';
+        html += '    <div><b>🏢 ' + esc(blockName) + '</b></div>';
+        html += '    <div style="text-align:right;font-size:11.5px;color:#0f766e;font-weight:700;white-space:nowrap;">' + rooms.length + ' phòng · ' + peopleCount + ' người</div>';
+        html += '  </div>';
+        html += '  <div style="padding:9px 12px;">' + roomStatChips(rooms, false) + '</div>';
+        html += '</div>';
+      });
+    }
+  } else {
+    html += '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#9a3412;line-height:1.5;">';
+    html += '  📍 <b>Ngoài dãy</b> gồm các phòng không theo mã A–P chuẩn (ví dụ Quán, Popok, A1Quán…). Các phòng này được theo dõi riêng và <b>không cộng vào số phòng/người của dãy chính A–P</b>.';
+    html += '</div>';
+    if(!data.outside.length){
+      html += '<div style="text-align:center;padding:26px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;color:#64748b;font-size:13px;">Chưa có phòng ngoài dãy.</div>';
+    } else {
+      let rows = '';
+      data.outside.forEach(item => {
+        rows += '<tr class="clickable-row" data-room-stat-open="' + esc(item.name) + '" title="Mở chi tiết phòng ' + esc(item.name) + '">' +
+          '<td><b>🏠 ' + esc(item.name) + '</b></td>' +
+          '<td>' + (item.team ? esc(roomTeamIcon(item.team)) + ' ' + esc(roomTeamBadgeText(item.team)) : '<span style="color:#94a3b8;">Chưa rõ tổ</span>') + '</td>' +
+          '<td><b style="color:#c2410c;">' + item.ppl.length + '</b></td>' +
+          '<td>' + (item.leader ? ('👑 ' + esc(item.leader.ten_that || "")) : '<span style="color:#94a3b8;">—</span>') + '</td>' +
+          '<td style="font-size:11.5px;color:#475569;">' + esc(roomComposition(item)) + '</td>' +
+          '</tr>';
+      });
+      html += '<div class="room-stat-group">';
+      html += '  <div class="room-stat-group-head" style="background:linear-gradient(135deg,#fff7ed,#ffedd5);border-bottom-color:#fed7aa;">';
+      html += '    <div><b style="color:#9a3412;">📍 Tổng hợp ngoài dãy</b></div>';
+      html += '    <div style="text-align:right;font-size:11.5px;color:#c2410c;font-weight:700;white-space:nowrap;">' + data.outside.length + ' phòng · ' + outsidePpl + ' người</div>';
+      html += '  </div>';
+      html += '  <div style="overflow-x:auto;"><table class="stat-table"><thead><tr><th>Phòng</th><th>Tổ (KV)</th><th>Người</th><th>Chủ phòng</th><th>Thành phần</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      html += '</div>';
+    }
+  }
+
+  html += '</div>';
+  html += '<div class="sheet-f">';
+  html += '  <button class="btn primary" id="bCloseRoomStatsBottom" style="width:100%;justify-content:center;background:#0369a1;border-color:#075985;">Đóng</button>';
+  html += '</div>';
+
+  sheet.innerHTML = html;
+  document.getElementById("overlay").classList.add("show");
+
+  const closeFn = () => { document.getElementById("overlay").classList.remove("show"); };
+  const bCloseTop = document.getElementById("bCloseRoomStats");
+  if(bCloseTop) bCloseTop.onclick = closeFn;
+  const bCloseBottom = document.getElementById("bCloseRoomStatsBottom");
+  if(bCloseBottom) bCloseBottom.onclick = closeFn;
+
+  sheet.querySelectorAll("[data-room-stat-tab]").forEach(btn => {
+    btn.onclick = () => showRoomStatsManager(btn.dataset.roomStatTab);
+  });
+
+  sheet.querySelectorAll("[data-room-stat-open]").forEach(el => {
+    el.addEventListener("click", e => {
+      e.stopPropagation();
+      const room = el.dataset.roomStatOpen;
+      if(room && room !== NO_ROOM) openRoom(room);
+    });
+  });
+
+  const bExport = document.getElementById("bExportRoomStatsExcel");
+  if(bExport) bExport.onclick = exportRoomStatsXlsx;
+}
+
+function exportRoomStatsXlsx(){
+  const data = getRoomsForStats();
+  if(!data.main.length && !data.outside.length && !data.noRoomPpl.length){
+    toast("Chưa có dữ liệu phòng để xuất Excel.");
+    return;
+  }
+  const head = ["NHÓM", "DÃY", "TỔ PHỤ TRÁCH", "KHU VỰC", "TÊN PHÒNG", "SỐ NGƯỜI", "LAO ĐỘNG", "GIA THUỘC", "CHỦ PHÒNG"];
+  const aoa = [head];
+  data.main.forEach(item => {
+    const ld = item.ppl.filter(p => p.loai === "Lao động").length;
+    const gt = item.ppl.filter(p => p.loai === "Gia thuộc").length;
+    const teamTxt = item.team || (item.missing ? "Chưa gán tổ" : "Chưa rõ tổ");
+    const kvTxt = item.team === "ĐSX" ? "ĐSX" : teamKvLabel(item.team);
+    aoa.push(["Trong dãy A–P", item.block, teamTxt, kvTxt, item.name, item.ppl.length, ld, gt, item.leader ? (item.leader.ten_that || "") : ""]);
+  });
+  data.outside.forEach(item => {
+    const ld = item.ppl.filter(p => p.loai === "Lao động").length;
+    const gt = item.ppl.filter(p => p.loai === "Gia thuộc").length;
+    const kvTxt = item.team === "ĐSX" ? "ĐSX" : teamKvLabel(item.team);
+    aoa.push(["Ngoài dãy", "Ngoài dãy", item.team || "Chưa rõ tổ", kvTxt, item.name, item.ppl.length, ld, gt, item.leader ? (item.leader.ten_that || "") : ""]);
+  });
+  if(data.noRoomPpl.length){
+    aoa.push(["Chưa có phòng", "", "", "", NO_ROOM, data.noRoomPpl.length, "", "", ""]);
+  }
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 22 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "ThongKePhong");
+  const d = new Date();
+  const dateStr = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2);
+  XLSX.writeFile(wb, "ThongKePhong_DSX03_" + dateStr + ".xlsx");
+  toast("Đã xuất Excel thống kê phòng ✓");
+}
+
 /* ---------- Modal Thống Kê & Phân Tích Toàn Diện (Analytics Modal) ---------- */
 let currentStatTab = "person"; // "person" | "room"
 
@@ -5766,12 +6284,23 @@ function showStats(initTab){
   let totalRoomsNoChu = 0;
   const capDist = { "1": 0, "2-3": 0, "4-5": 0, "6+": 0 };
   const allInUseRooms = Object.keys(roomMap).filter(r => r !== NO_ROOM);
+  const mainInUseRooms = allInUseRooms.filter(r => getRoomBlock(r) !== "Ngoài dãy");
+  const outsideInUseRooms = allInUseRooms.filter(r => getRoomBlock(r) === "Ngoài dãy");
+  const missingStandardRooms = getMissingStandardRooms();
+  const mainExpectedRooms = mainInUseRooms.length + missingStandardRooms.length;
+  const dsxManagedRooms = mainInUseRooms.filter(r => getRoomTeam(r) === "ĐSX");
+  const dsxMissingRooms = missingStandardRooms.filter(m => getRoomTeam(m.name) === "ĐSX");
+  const dsxTotalRooms = dsxManagedRooms.length + dsxMissingRooms.length;
+  const dsxPpl = dsxManagedRooms.reduce((sum, r) => sum + roomMap[r].length, 0);
+  const mainPpl = mainInUseRooms.reduce((sum, r) => sum + roomMap[r].length, 0);
+  const outsidePpl = outsideInUseRooms.reduce((sum, r) => sum + roomMap[r].length, 0);
 
   allInUseRooms.forEach(r => {
     const ppl = roomMap[r];
     const blk = getRoomBlock(r);
+    const isMain = blk !== "Ngoài dãy";
     if(!blockStats[blk]){
-      blockStats[blk] = { name: blk, rooms: 0, totalPpl: 0, ld: 0, gt: 0, other: 0, hasChu: 0, noChu: 0 };
+      blockStats[blk] = { name: blk, rooms: 0, totalPpl: 0, ld: 0, gt: 0, other: 0, hasChu: 0, noChu: 0, outside: !isMain };
     }
     const b = blockStats[blk];
     b.rooms++;
@@ -5785,20 +6314,30 @@ function showStats(initTab){
     const hasLeader = ppl.some(p => p.chu_phong);
     if(hasLeader){
       b.hasChu++;
-      totalRoomsWithChu++;
+      if(isMain) totalRoomsWithChu++;
     } else {
       b.noChu++;
-      totalRoomsNoChu++;
+      if(isMain) totalRoomsNoChu++;
     }
 
-    if(ppl.length === 1) capDist["1"]++;
-    else if(ppl.length <= 3) capDist["2-3"]++;
-    else if(ppl.length <= 5) capDist["4-5"]++;
-    else capDist["6+"]++;
+    if(isMain){
+      if(ppl.length === 1) capDist["1"]++;
+      else if(ppl.length <= 3) capDist["2-3"]++;
+      else if(ppl.length <= 5) capDist["4-5"]++;
+      else capDist["6+"]++;
+    }
   });
 
-  const avgDensity = allInUseRooms.length > 0 ? ((DATA.length - noRoomCount) / allInUseRooms.length).toFixed(1) : "0.0";
-  const leaderCoverage = allInUseRooms.length > 0 ? Math.round((totalRoomsWithChu / allInUseRooms.length) * 100) : 0;
+  missingStandardRooms.forEach(m => {
+    const blk = m.block;
+    if(!blockStats[blk]){
+      blockStats[blk] = { name: blk, rooms: 0, totalPpl: 0, ld: 0, gt: 0, other: 0, hasChu: 0, noChu: 0, outside: false };
+    }
+    blockStats[blk].rooms++;
+  });
+
+  const avgDensity = mainExpectedRooms > 0 ? (mainPpl / mainExpectedRooms).toFixed(1) : "0.0";
+  const leaderCoverage = mainInUseRooms.length > 0 ? Math.round((totalRoomsWithChu / mainInUseRooms.length) * 100) : 0;
 
   // TAB 1 HTML: Nhân sự
   let toTable = "";
@@ -6004,8 +6543,9 @@ function showStats(initTab){
   const sortedBlocks = Object.values(blockStats).sort((a,b) => a.name.localeCompare(b.name, "vi", {numeric:true}));
   sortedBlocks.forEach(b => {
     const dens = b.rooms > 0 ? (b.totalPpl / b.rooms).toFixed(1) : "0.0";
-    blockTable += '<tr class="clickable-row" data-filter-block="'+esc(b.name)+'" title="Bấm để xem các phòng dãy '+esc(b.name)+'">'+
-      '<td><b>'+esc(b.name)+'</b></td>'+
+    const isOutside = b.name === "Ngoài dãy";
+    blockTable += '<tr class="clickable-row" data-filter-block="'+esc(b.name)+'" title="Bấm để xem các phòng '+(isOutside ? 'ngoài dãy' : 'dãy '+esc(b.name))+'"'+(isOutside ? ' style="background:#fff7ed;"' : '')+'>'+
+      '<td><b'+(isOutside ? ' style="color:#c2410c;"' : '')+'>'+esc(b.name)+(isOutside ? ' <span style="font-size:10.5px;font-weight:600;color:#9a3412;">(theo dõi riêng)</span>' : '')+'</b></td>'+
       '<td><span class="stat-badge" style="background:#f1f5f9;color:#334155;">'+b.rooms+'</span></td>'+
       '<td><b style="color:#0f766e;">'+b.totalPpl+'</b></td>'+
       '<td><span style="font-size:11.5px;color:#475569;">'+b.ld+' LĐ / '+b.gt+' GT</span></td>'+
@@ -6018,14 +6558,26 @@ function showStats(initTab){
     '<div class="stat-hero-card" style="background:linear-gradient(135deg, #0369a1 0%, #0f766e 100%);">'+
       '<div class="stat-hero-title"><span>🏠</span> HỆ THỐNG PHÒNG Ở VÀ CƯ TRÚ ĐSX 03</div>'+
       '<div class="stat-hero-val">'+
-        '<span class="stat-num" data-val="'+allInUseRooms.length+'" data-type="int">0</span>'+
-        '<span style="font-size:18px;font-weight:600;opacity:0.9;">phòng đang ở</span>'+
+        '<span class="stat-num" data-val="'+mainExpectedRooms+'" data-type="int">0</span>'+
+        '<span style="font-size:18px;font-weight:600;opacity:0.9;">phòng trong dãy A–P</span>'+
       '</div>'+
       '<div class="stat-hero-chips">'+
+        '<span class="stat-hero-chip">👷 Tổng người dãy chính: '+mainPpl+'</span>'+
         '<span class="stat-hero-chip">👥 Mật độ TB: '+avgDensity+' người/phòng</span>'+
         '<span class="stat-hero-chip">👑 Đã có chủ: '+totalRoomsWithChu+' phòng ('+leaderCoverage+'%)</span>'+
         '<span class="stat-hero-chip">'+(totalRoomsNoChu > 0 ? ('⚠️ Chưa có chủ: ' + totalRoomsNoChu) : '✅ 100% có chủ phòng')+'</span>'+
+        '<span class="stat-hero-chip" style="background:rgba(254,243,199,0.22);">📍 Ngoài dãy: '+outsideInUseRooms.length+' phòng · '+outsidePpl+' người (theo dõi riêng)</span>'+
+        (missingStandardRooms.length
+          ? '<span class="stat-hero-chip" style="background:rgba(254,243,199,0.22);">🧩 Thiếu '+missingStandardRooms.length+' phòng chuẩn: '+esc(missingStandardRooms.map(m => m.name).join(", "))+' · Đã gán tổ: '+missingStandardRooms.filter(m => getRoomAssignedTeam(m.name)).length+'/'+missingStandardRooms.length+'</span>'
+          : '<span class="stat-hero-chip">✅ Đủ 159 phòng chuẩn A–P</span>')+
+        (dsxTotalRooms > 0
+          ? '<span class="stat-hero-chip" style="background:rgba(199,210,254,0.25);">🏭 ĐSX tạm quản lý: '+dsxTotalRooms+' phòng'+(dsxPpl ? ' · '+dsxPpl+' người' : '')+'</span>'
+          : '')+
       '</div>'+
+    '</div>'+
+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">'+
+      '<button type="button" class="btn" id="bOpenRoomStats" style="background:#fff7ed;color:#c2410c;border-color:#fed7aa;font-weight:700;">📊 Thống kê phòng theo Tổ (KV) &amp; danh sách A–P</button>'+
     '</div>'+
 
     '<div class="statgrid">'+
@@ -6099,8 +6651,8 @@ function showStats(initTab){
 
     '<div class="stat-section">'+
       '<div class="stat-section-title">'+
-        '<span>🏢 Chi tiết theo từng Dãy phòng</span>'+
-        '<span class="stat-section-subtitle">Bấm dòng để mở dãy phòng</span>'+
+        '<span>🏢 Chi tiết theo từng Dãy phòng A–P</span>'+
+        '<span class="stat-section-subtitle">Bấm dòng để mở dãy phòng · Ngoài dãy theo dõi riêng</span>'+
       '</div>'+
       '<div style="overflow-x:auto;">'+
         '<table class="stat-table">'+
@@ -6135,6 +6687,8 @@ function showStats(initTab){
 
   document.getElementById("sTabPerson").onclick = () => showStats("person");
   document.getElementById("sTabRoom").onclick = () => showStats("room");
+  const bOpenRoomStats = document.getElementById("bOpenRoomStats");
+  if(bOpenRoomStats) bOpenRoomStats.onclick = () => showRoomStatsManager();
 
   // Clickable rows in stats to apply filters
   sheet.querySelectorAll(".clickable-row").forEach(row => {
@@ -6201,6 +6755,14 @@ function initFilterOptions(){
     const blocks = allRoomBlocks();
     const curB = state.roomBlock || "";
     fRoomBlock.innerHTML = '<option value="">' + t("Tất cả Dãy phòng") + '</option>' + blocks.map(b => '<option value="'+b+'"'+(b===curB?' selected':'')+'>'+t(b)+'</option>').join("");
+  }
+
+  const fRoomTo = document.getElementById("fRoomTo");
+  if(fRoomTo){
+    const curT = state.roomTo || "";
+    fRoomTo.innerHTML = '<option value="">' + t("Tất cả tổ (KV)") + ' / ĐSX</option>' + ROOM_TEAM_LIST.map(to =>
+      '<option value="'+to+'"'+(to===curT?' selected':'')+'>'+esc(teamOptionLabel(to))+'</option>'
+    ).join("");
   }
 }
 
@@ -8708,10 +9270,17 @@ if(fRoomChuEl) fRoomChuEl.addEventListener("change", e => { state.roomChu = e.ta
 const fRoomTypeEl = document.getElementById("fRoomType");
 if(fRoomTypeEl) fRoomTypeEl.addEventListener("change", e => { state.roomType = e.target.value; render(); });
 
+const fRoomToEl = document.getElementById("fRoomTo");
+if(fRoomToEl) fRoomToEl.addEventListener("change", e => { state.roomTo = e.target.value; render(); });
+
+const bRoomStatsBtn = document.getElementById("bRoomStats");
+if(bRoomStatsBtn) bRoomStatsBtn.onclick = () => showRoomStatsManager();
+
 // List click (Cards)
 const listEl = document.getElementById("list");
 if(listEl){
   listEl.addEventListener("click", e => {
+    if(e.target.closest(".missing-room-team")) return;
     const missBtn = e.target.closest(".pill-missing-cmnd");
     if(missBtn) {
       e.stopPropagation();
@@ -8734,6 +9303,17 @@ if(listEl){
       const id = DATA.find(x => "" + x.id === c.dataset.id)?.id;
       if(id) openEdit(id);
     }
+  });
+  listEl.addEventListener("change", e => {
+    const sel = e.target.closest(".missing-room-team");
+    if(!sel) return;
+    e.stopPropagation();
+    const room = sel.dataset.roomTeam || "";
+    if(!room) return;
+    const team = sel.value || "";
+    setRoomAssignedTeam(room, team);
+    toast(team ? ("Đã gán phòng " + room + " vào " + teamFullLabel(team) + " ✓") : ("Đã bỏ gán tổ phòng " + room));
+    render();
   });
 }
 
@@ -8999,7 +9579,7 @@ async function triggerPWAInstall(){
     '</div>' +
     '<div class="sheet-b" style="padding:16px;">' +
       '<div style="text-align:center;padding:10px 0 16px;">' +
-        '<img src="icon-192.png?v=9" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
+        '<img src="icon-192.png?v=10" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 12px rgba(15,118,110,0.25);margin-bottom:10px;" alt="Logo">' +
         '<div style="font-weight:800;font-size:16px;color:#0f172a;">Tra cứu Công nhân ĐSX03</div>' +
         '<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Hoạt động 100% Ngoại tuyến · Đồng bộ 2 chiều Cloud</div>' +
       '</div>' +

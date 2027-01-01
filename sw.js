@@ -1,5 +1,5 @@
-var CACHE = "cn-dsx03-v9";
-var ASSETS = ["./", "./index.html", "./app_style.css", "./images_catalog.js?v=9", "./images_index.js?v=9", "./pending_phones.js?v=9", "./khmer_places.js?v=9", "./app_script.js?v=9", "./security_face.js?v=9", "./manifest.webmanifest?v=9", "./icon-192.png?v=9", "./icon-512.png?v=9"];
+var CACHE = "cn-dsx03-v10";
+var ASSETS = ["./", "./index.html", "./app_style.css", "./images_catalog.js?v=10", "./images_index.js?v=10", "./pending_phones.js?v=10", "./khmer_places.js?v=10", "./app_script.js?v=10", "./security_face.js?v=10", "./manifest.webmanifest?v=10", "./icon-192.png?v=10", "./icon-512.png?v=10"];
 
 self.addEventListener("install", function(e) {
   self.skipWaiting();

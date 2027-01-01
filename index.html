@@ -7,15 +7,15 @@
 <meta name="description" content="Tra cứu & quản lý thông tin công nhân, gia thuộc, phòng ở - Đội sản xuất 03">
 <meta property="og:title" content="Tra cứu Công nhân ĐSX03">
 <meta property="og:description" content="Tra cứu & quản lý thông tin công nhân, gia thuộc, phòng ở - Đội sản xuất 03">
-<link rel="manifest" href="manifest.webmanifest?v=9">
+<link rel="manifest" href="manifest.webmanifest?v=10">
 <meta name="theme-color" content="#0f766e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="CN ĐSX03">
-<link rel="apple-touch-icon" href="icon-192.png?v=9">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=9">
-<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=9">
+<link rel="apple-touch-icon" href="icon-192.png?v=10">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=10">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=10">
 <script>
 // Early PWA installation listener & early Service Worker registration
 window.__deferredInstallPrompt = null;
@@ -84,6 +84,196 @@ header{position:sticky;top:0;z-index:30;background:var(--green);color:#fff;paddi
 .room-filters .filter-row select {
   flex: 1 1 0;
   min-width: 0;
+}
+.room-stat-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 9px;
+  padding: 0 10px;
+  background: #f59e0b;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.28);
+}
+.room-stat-btn:active { transform: scale(0.98); }
+.room-stat-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .room-stat-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.room-stat-kpi {
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+.room-stat-kpi b {
+  display: block;
+  font-size: 21px;
+  font-weight: 800;
+  color: #0369a1;
+  line-height: 1.1;
+}
+.room-stat-kpi span {
+  font-size: 11px;
+  color: #475569;
+  font-weight: 600;
+}
+.room-stat-kpi.outside {
+  border-color: #fed7aa;
+  background: #fff7ed;
+}
+.room-stat-kpi.outside b { color: #c2410c; }
+.room-stat-group {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+.room-stat-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #ecfeff 0%, #f0fdfa 100%);
+  border-bottom: 1px solid #ccfbf1;
+  font-size: 13px;
+  color: #0f172a;
+}
+.room-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 4px 2px 0;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.room-stat-chip span {
+  background: #e0f2fe;
+  border-radius: 99px;
+  padding: 0 5px;
+  font-size: 10px;
+  color: #075985;
+}
+.room-stat-chip:hover { background: #e0f2fe; }
+.room-stat-chip.outside {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+.room-stat-chip.outside span {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.room-stat-chip.missing {
+  border-style: dashed;
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #9a3412;
+}
+.room-stat-chip.missing span {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.missing-rooms-box {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.12);
+}
+.missing-rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #ffedd5 0%, #fff7ed 100%);
+  border-bottom: 1px solid #fed7aa;
+  font-size: 12px;
+  color: #9a3412;
+  line-height: 1.45;
+}
+.missing-rooms-head b { font-size: 13px; color: #7c2d12; }
+.missing-rooms-count {
+  background: #f97316;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.missing-rooms-count.done { background: #16a34a; }
+.card.missing-room-card {
+  margin: 8px;
+  border: 1px dashed #fdba74;
+  background: #ffffff;
+  cursor: pointer;
+}
+.card.missing-room-card.assigned {
+  border-style: solid;
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+.missing-room-assign {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a3412;
+}
+.missing-room-team {
+  height: 32px;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #7c2d12;
+  background: #ffffff;
+  min-width: 165px;
+  cursor: pointer;
+}
+.card.missing-room-card.assigned .missing-room-team {
+  border-color: #16a34a;
+  color: #166534;
+}
+.card.missing-room-card.assigned.dsx {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+}
+.card.missing-room-card.assigned.dsx .missing-room-team {
+  border-color: #4f46e5;
+  color: #3730a3;
 }
 .filters select,
 .chip {
@@ -2559,6 +2749,10 @@ a[href^="tel:"]:hover .phone-icon-svg {
         <option value="mixed">Hỗn hợp (LĐ + GT)</option>
       </select>
     </div>
+    <div class="filter-row">
+      <select id="fRoomTo"><option value="">Tất cả tổ (KV) / ĐSX</option></select>
+      <button type="button" class="room-stat-btn" id="bRoomStats" title="Thống kê phòng theo Tổ (KV), dãy A–P và ngoài dãy">📊 Thống kê phòng</button>
+    </div>
   </div>
 </header>
 <div class="toolbar" id="mainToolbar">
@@ -2629,12 +2823,12 @@ a[href^="tel:"]:hover .phone-icon-svg {
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>var BASE_DATA=[];</script>
 <script>window.__CFG_DEFAULT={"url": "https://script.google.com/macros/s/AKfycbz6x7cykLX_mURqnLnyEvtksLjuyRaieMjumaCwFzHuY-WhiFLzdRpF-cuYOClQVXmR/exec", "key": "", "user": ""};window.PRELOAD_IMG=window.PRELOAD_IMG||{};</script>
-<script src="images_catalog.js?v=9"></script>
-<script src="images_index.js?v=9"></script>
-<script src="pending_phones.js?v=9"></script>
-<script src="khmer_places.js?v=9"></script>
-<script src="app_script.js?v=9"></script>
-<script src="security_face.js?v=9"></script>
+<script src="images_catalog.js?v=10"></script>
+<script src="images_index.js?v=10"></script>
+<script src="pending_phones.js?v=10"></script>
+<script src="khmer_places.js?v=10"></script>
+<script src="app_script.js?v=10"></script>
+<script src="security_face.js?v=10"></script>
 <script>
 if("serviceWorker" in navigator){
   var _hadSwController = !!navigator.serviceWorker.controller;
